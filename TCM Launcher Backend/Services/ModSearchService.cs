@@ -120,7 +120,8 @@ namespace TCM_Launcher_Backend.Services
                         foreach (var hit in searchResult.Data)
                         {
                             var categories = hit.Categories ?? new List<CurseforgeCategory>();
-                            var enviroments = CurseforgeHelper.ConvertForgeCategoriesToEnviroments(categories);
+                            List<string> catSlugs = hit.Categories.Select(c => c.Slug).ToList() ?? new();
+                            var enviroments = CurseforgeHelper.ConvertForgeCategoriesToEnviroments(catSlugs, hit.Name, hit.Summary);
                             var modSearchResult = new ModSearchResult
                             {
                                 Id = hit.Id.ToString(),
@@ -132,8 +133,8 @@ namespace TCM_Launcher_Backend.Services
                                     ? (hit.Authors[0].Name ?? "Unknown")
                                     : "Unknown",
                                 DownloadCount = hit.DownloadCount,
-                                Client_Side = enviroments["ClientSide"],
-                                Server_Side = enviroments["ServerSide"],
+                                Client_Side = enviroments.client_side,
+                                Server_Side = enviroments.server_side,
                                 Categories = categories.Select(c => c.Name).ToList(),
                             };
                             result.Add(modSearchResult);

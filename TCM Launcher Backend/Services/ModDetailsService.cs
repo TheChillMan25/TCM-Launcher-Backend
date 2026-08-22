@@ -50,7 +50,8 @@ namespace TCM_Launcher_Backend.Services
                     var wrapper = await JsonSerializer.DeserializeAsync<CurseforgeResponse<CurseforgeHit>>(stream);
                     var curseforgeDetails = wrapper?.Data;
                     if (curseforgeDetails == null) return null;
-                    var enviroments = CurseforgeHelper.ConvertForgeCategoriesToEnviroments(curseforgeDetails.Categories);
+                    List<string> catSlugs = curseforgeDetails.Categories.Select(c => c.Slug).ToList();
+                    var enviroments = CurseforgeHelper.ConvertForgeCategoriesToEnviroments(catSlugs, curseforgeDetails.Name, curseforgeDetails.Summary);
                     await Task.WhenAll(versionsTask, descriptionTask);
                     var details = new ModDetails
                     {
@@ -61,8 +62,8 @@ namespace TCM_Launcher_Backend.Services
                         IconUrl = curseforgeDetails.Logo.Url,
                         Author = curseforgeDetails.Authors.FirstOrDefault()?.Name ?? "Unkown",
                         DownloadCount = curseforgeDetails.DownloadCount,
-                        Client_Side = enviroments["ClientSide"],
-                        Server_Side = enviroments["ServerSide"],
+                        Client_Side = enviroments.client_side,
+                        Server_Side = enviroments.server_side,
                         Categories = curseforgeDetails.Categories.Select(c => c.Name).ToList(),
                         Versions = versionsTask.Result,
                         Description = descriptionTask.Result,
