@@ -10,11 +10,11 @@ service cloud.firestore {
     }
     match /requests/{requestId} {
       allow read: if request.auth != null && (
-        resource.data.senderId == request.auth.uid || 
-        resource.data.receiverId == request.auth.uid
+        resource.data.sender == request.auth.uid || 
+        resource.data.target == request.auth.uid
       );
     }
-    match /users/{userId}/notifications/{notificationId} {
+    match /users/{userId} {
       allow read: if request.auth != null && request.auth.uid == userId;
     }
   }
