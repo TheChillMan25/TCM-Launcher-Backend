@@ -10,3 +10,5 @@ C:\Users\Péter\source\repos\TCM Launcher Backend\TCML Class library\obj\Release
 C:\Users\Péter\source\repos\TCM Launcher Backend\TCML Class library\obj\Release\net10.0\refint\TCML Class library.dll
 C:\Users\Péter\source\repos\TCM Launcher Backend\TCML Class library\obj\Release\net10.0\TCML Class library.pdb
 C:\Users\Péter\source\repos\TCM Launcher Backend\TCML Class library\obj\Release\net10.0\ref\TCML Class library.dll
+C:\Users\Péter\source\repos\TCM Launcher Backend\TCML Class library\obj\Release\net10.0\TCML Class library.csproj.AssemblyReference.cache
+C:\Users\Péter\source\repos\TCM Launcher Backend\TCML Class library\obj\Release\net10.0\TCML Cla.3803677A.Up2Date
