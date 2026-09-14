@@ -4,7 +4,7 @@ using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.Logging;
 using TCML_Class_library;
 
-namespace TCM_Launcher_Backend.Functions;
+namespace TCM_Launcher_Backend.BackendFunctions;
 
 public class ModDetailsFunction
 {

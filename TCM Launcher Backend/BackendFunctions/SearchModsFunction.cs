@@ -4,7 +4,7 @@ using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.Logging;
 using TCM_Launcher_Backend.Interfaces;
 
-namespace TCM_Launcher_Backend.Functions
+namespace TCM_Launcher_Backend.BackendFunctions
 {
     public class SearchModsFunction
     {

@@ -4,6 +4,11 @@
 # Azure Functions localsettings file
 local.settings.json
 
+# Firebase data
+firebase_config.json
+emulator-data/
+azurite*
+
 # User-specific files
 *.suo
 *.user
