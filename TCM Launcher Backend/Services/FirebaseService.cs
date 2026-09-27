@@ -261,14 +261,16 @@ namespace TCM_Launcher_Backend.Services
                 var batch = firestoreDb.StartBatch();
                 FirestoreModpack? firestoreModpack = null;
                 var packDockRef = firestoreDb.Collection("modpacks").Document(packId);
-                if (isUpdate)
+                var snapshot = await packDockRef.GetSnapshotAsync();
+                if (isUpdate && snapshot.Exists)
                 {
-                    var snapshot = await packDockRef.GetSnapshotAsync();
                     firestoreModpack = snapshot.ConvertTo<FirestoreModpack>();
+                    if (firestoreModpack.OwnerUUID != uuid) return null;
                     firestoreModpack.ReleaseNumber++;
                     string friendsJson = form["friends"];
-                    var friends = JsonSerializer.Deserialize<List<string>>(friendsJson);
-                    var missing = friends.Where(f => !firestoreModpack.SharedWith.Contains(f)).ToList();
+                    var friends = JsonSerializer.Deserialize<List<string>>(friendsJson) ?? [];
+                    var sharedWithAlready = firestoreModpack.SharedWith ?? [];
+                    var missing = friends.Where(f => !sharedWithAlready.Contains(f)).ToList();
                     batch.Set(packDockRef, firestoreModpack);
                     if (missing.Count > 0)
                     {
@@ -373,10 +375,24 @@ namespace TCM_Launcher_Backend.Services
                 if (batch == null) batch = firestoreDb.StartBatch();
 
                 var form = await req.ReadFormAsync();
+
+                if (modpack == null)
+                {
+                    string modpackJson = form["modpack"];
+                    var inputModpack = JsonSerializer.Deserialize<FirestoreModpack>(modpackJson);
+                    if (inputModpack == null || string.IsNullOrEmpty(inputModpack.Id)) return false;
+
+                    var packDoc = await firestoreDb.Collection("modpacks").Document(inputModpack.Id).GetSnapshotAsync();
+                    if (!packDoc.Exists) return false;
+
+                    modpack = packDoc.ConvertTo<FirestoreModpack>();
+                    if (modpack == null || modpack.OwnerUUID != uuid) return false;
+                }
                 string friendsJson = form["friends"];
                 var sharedWith = JsonSerializer.Deserialize<List<string>>(friendsJson) ?? [];
+                var sharedWithAlready = modpack.SharedWith ?? [];
 
-                var missing = sharedWith.Where(f => !modpack.SharedWith.Contains(f)).ToList();
+                var missing = sharedWith.Where(f => !sharedWithAlready.Contains(f)).ToList();
 
                 foreach (string targetUuid in missing)
                 {
