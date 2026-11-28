@@ -21,11 +21,13 @@ namespace TCM_Launcher_Backend.Services
             this.cache = cache;
         }
 
-        public async Task<List<ModSearchResult>> SearchModrinthAsync(string query, string version)
+        public async Task<List<ModSearchResult>> SearchModrinthAsync(string query, string version, LoaderType loaderType)
         {
             var result = new List<ModSearchResult>();
             string encodedQuery = Uri.EscapeDataString(query);
-            string facets = $"[[\"versions:{version}\"],[\"project_type:mod\"],[\"categories:forge\"]]";
+            string? loader = loaderType == LoaderType.FABRIC ? "fabric" : loaderType == LoaderType.FORGE ? "forge" : null;
+            if(string.IsNullOrEmpty(loader)) return result;
+            string facets = $"[[\"versions:{version}\"],[\"project_type:mod\"],[\"categories:{loader}\"]]";
             string url = $"https://api.modrinth.com/v2/search?query={encodedQuery}&facets={Uri.EscapeDataString(Uri.UnescapeDataString(facets))}";
 
             try
@@ -79,11 +81,13 @@ namespace TCM_Launcher_Backend.Services
             return result;
         }
 
-        public async Task<List<ModSearchResult>> SearchCurseforgeAsync(string query, string version)
+        public async Task<List<ModSearchResult>> SearchCurseforgeAsync(string query, string version, LoaderType loaderType)
         {
             string encodedQuery = Uri.EscapeDataString(query);
             string encodedVersion = Uri.EscapeDataString(version);
-            string url = $"https://api.curseforge.com/v1/mods/search?gameId=432&classId=6&searchFilter={encodedQuery}&gameVersion={encodedVersion}&modLoaderType=1&searchFilter=2&pageSize=50&sortField=2&sortOrder=desc";
+            int? loader = loaderType == LoaderType.FORGE ? 1 : loaderType == LoaderType.FABRIC ? 4 : null;
+            if (loader == null) return new List<ModSearchResult>();
+            string url = $"https://api.curseforge.com/v1/mods/search?gameId=432&classId=6&searchFilter={encodedQuery}&gameVersion={encodedVersion}&modLoaderType={loader}&searchFilter=2&pageSize=50&sortField=2&sortOrder=desc";
 
             var result = await FetchCurseforgeModsAsync(url);
             
@@ -153,7 +157,7 @@ namespace TCM_Launcher_Backend.Services
             return result;
         }
 
-        public async Task<List<ModSearchResult>> SearchModsAsync(string query, string version)
+        public async Task<List<ModSearchResult>> SearchModsAsync(string query, string version, LoaderType loaderType)
         {
             string cacheKey = $"search_{query.ToLower().Trim()}_{version}";
 
@@ -162,8 +166,8 @@ namespace TCM_Launcher_Backend.Services
                 return cachedResult!;
             }
 
-            Task<List<ModSearchResult>> modrinthTask = SearchModrinthAsync(query, version);
-            Task<List<ModSearchResult>> curseforgeTask = SearchCurseforgeAsync(query, version);
+            Task<List<ModSearchResult>> modrinthTask = SearchModrinthAsync(query, version, loaderType);
+            Task<List<ModSearchResult>> curseforgeTask = SearchCurseforgeAsync(query, version, loaderType);
             await Task.WhenAll(modrinthTask,  curseforgeTask);
             var modrinthSearchRes = modrinthTask.Result;
             var curseforgeSearchRes = curseforgeTask.Result;

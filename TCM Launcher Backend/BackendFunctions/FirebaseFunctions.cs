@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using TCM_Launcher_Backend.Interfaces;
+using TCML_Class_library;
 
 namespace TCM_Launcher_Backend.BackendFunctions;
 
@@ -115,10 +116,10 @@ public class FirebaseFunctions
 
         if (data != null && validData != null)
         {
-            var modpack = await firebaseService.UploadModpackAsync(req, validData);
-            if (modpack != null)
+            var uploadData = await firebaseService.UploadModpackAsync(req, validData);
+            if (uploadData.modpack != null)
             {
-                return new OkObjectResult(modpack);
+                return new OkObjectResult(new UploadData(uploadData.modpack, uploadData.uploadUrl));
             }
         }
         return new BadRequestResult();

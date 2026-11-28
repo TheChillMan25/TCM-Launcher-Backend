@@ -61,6 +61,11 @@ if (!string.IsNullOrEmpty(firebaseConfig) && FirebaseApp.DefaultInstance == null
     });
 }
 
+if(googleCredential != null)
+{
+    builder.Services.AddSingleton(UrlSigner.FromCredential(googleCredential));
+}
+
 builder.Services.AddSingleton(provider =>
 {
     var firestoreBuilder = new FirestoreDbBuilder

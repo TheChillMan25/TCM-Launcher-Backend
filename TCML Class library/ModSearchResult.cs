@@ -22,4 +22,9 @@
         CurseForge,
         Imported
     }
+
+    public enum LoaderType
+    {
+        VANILLA, FORGE, FABRIC
+    }
 }

@@ -5,6 +5,6 @@ namespace TCM_Launcher_Backend.Interfaces
 {
     public interface IModSearchService
     {
-        Task<List<ModSearchResult>> SearchModsAsync(string query, string version);
+        Task<List<ModSearchResult>> SearchModsAsync(string query, string version, LoaderType loaderType);
     }
 }

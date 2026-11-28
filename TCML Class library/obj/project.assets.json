@@ -931,11 +931,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\Péter\\source\\repos\\TCM Launcher Backend\\TCML Class library\\TCML Class library.csproj",
+      "projectUniqueName": "C:\\Users\\Péter\\source\\repos\\TCM-Launcher-Backend\\TCML Class library\\TCML Class library.csproj",
       "projectName": "TCML Class library",
-      "projectPath": "C:\\Users\\Péter\\source\\repos\\TCM Launcher Backend\\TCML Class library\\TCML Class library.csproj",
+      "projectPath": "C:\\Users\\Péter\\source\\repos\\TCM-Launcher-Backend\\TCML Class library\\TCML Class library.csproj",
       "packagesPath": "C:\\Users\\Péter\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\Péter\\source\\repos\\TCM Launcher Backend\\TCML Class library\\obj\\",
+      "outputPath": "C:\\Users\\Péter\\source\\repos\\TCM-Launcher-Backend\\TCML Class library\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"

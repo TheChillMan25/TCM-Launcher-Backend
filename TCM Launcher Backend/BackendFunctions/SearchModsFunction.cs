@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.Logging;
 using TCM_Launcher_Backend.Interfaces;
+using TCML_Class_library;
 
 namespace TCM_Launcher_Backend.BackendFunctions
 {
@@ -23,15 +24,17 @@ namespace TCM_Launcher_Backend.BackendFunctions
 
             string? query = req.Query["query"];
             string? version = req.Query["version"];
+            string? loader = req.Query["loader"];
+            Enum.TryParse<LoaderType>(loader, out var loaderType);
 
-            _logger.LogInformation($"Started search with query={query}, mcVersion={version}");
+            _logger.LogInformation($"Started search with query={query}, mcVersion={version}, loader={loaderType}");
 
             if (string.IsNullOrEmpty(query))
             {
                 return new BadRequestObjectResult("Query is required");
             }
 
-            var result = await modSearchService.SearchModsAsync(query, version);
+            var result = await modSearchService.SearchModsAsync(query, version, loaderType);
 
             return new OkObjectResult(result);
         }

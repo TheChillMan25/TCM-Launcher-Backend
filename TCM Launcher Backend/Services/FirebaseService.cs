@@ -17,12 +17,14 @@ namespace TCM_Launcher_Backend.Services
         private readonly FirestoreDb firestoreDb;
         private readonly StorageClient storageClient;
         private readonly IConfiguration configuration;
-        public FirebaseService(HttpClient client, FirestoreDb firestoreDb, StorageClient storageClient, IConfiguration configuration)
+        private readonly UrlSigner? urlSigner;
+        public FirebaseService(HttpClient client, FirestoreDb firestoreDb, StorageClient storageClient, IConfiguration configuration, UrlSigner? urlSigner = null)
         {
             this.client = client;
             this.firestoreDb = firestoreDb;
             this.storageClient = storageClient;
             this.configuration = configuration;
+            this.urlSigner = urlSigner;
         }
 
         public async Task<(MinecraftProfileResponse?, FirestoreUser?)?> GetOrRegisterUserAsync(HttpRequest req)
@@ -207,20 +209,69 @@ namespace TCM_Launcher_Backend.Services
                 return null;
             }
         }
+        private async Task<bool> IsEmulatorRunningAsync(string emulatorHost)
+        {
+            try
+            {
+                var uri = new Uri(emulatorHost.StartsWith("http") ? emulatorHost : $"http://{emulatorHost}");
+                using var tcp = new System.Net.Sockets.TcpClient();
+                var connectTask = tcp.ConnectAsync(uri.Host, uri.Port);
+                var timeoutTask = Task.Delay(300);
+                var completed = await Task.WhenAny(connectTask, timeoutTask);
+                return completed == connectTask && tcp.Connected;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+        private async Task<string?> GenerateSignedUrlForUpload(string storagePath)
+        {
+            try
+            {
+                string bucketName = configuration["STORAGE_BUCKET_NAME"] ?? "tcm-launcher.firebasestorage.app";
+                string? emulatorHost = configuration["STORAGE_EMULATOR_HOST"];
 
-        public async Task<FirestoreModpack?> UploadModpackAsync(HttpRequest req, MinecraftProfileResponse? validData = null)
+                if (!string.IsNullOrEmpty(emulatorHost) && await IsEmulatorRunningAsync(emulatorHost))
+                {
+                    string host = emulatorHost.TrimEnd('/');
+                    if (!host.StartsWith("http://") && !host.StartsWith("https://"))
+                    {
+                        host = $"http://{host}";
+                    }
+                    string encodedPath = Uri.EscapeDataString(storagePath);
+                    return $"{host}/v0/b/{bucketName}/o/{encodedPath}";
+                }
+
+                if (urlSigner != null)
+                {
+                    return await urlSigner.SignAsync(
+                        bucketName,
+                        storagePath,
+                        TimeSpan.FromMinutes(15),
+                        HttpMethod.Put
+                    );
+                }
+                return null;
+            }
+            catch (Exception ex)
+            {
+                throw;
+            }
+        }
+
+        public async Task<UploadData> UploadModpackAsync(HttpRequest req, MinecraftProfileResponse? validData = null)
         {
             if (validData == null) validData = await ValidateMinecraftTokenAsync(req);
             if (validData == null || string.IsNullOrEmpty(validData.UUID) || string.IsNullOrEmpty(validData.Name))
             {
-                return null;
+                return new UploadData(null, null);
             }
 
             string? uuid = validData.UUID;
             string? uName = validData.Name;
 
             var form = await req.ReadFormAsync();
-            var file = form.Files["file"];
 
             string modpackJson = form["modpack"];
             var modpack = JsonSerializer.Deserialize<FirestoreModpack>(modpackJson);
@@ -228,36 +279,10 @@ namespace TCM_Launcher_Backend.Services
             string packId = modpack?.Id == null ? Guid.NewGuid().ToString() : modpack.Id;
             List<string>? sharedWith = JsonSerializer.Deserialize<List<string>>(form["friends"]);
 
-            if(file ==  null || file.Length == 0 || string.IsNullOrEmpty(modpack?.Name) || string.IsNullOrEmpty(modpack.Version))
-            {
-                return null;
-            }
-
             string storagePath = $"modpacks/{uuid}/{packId}/{modpack.Name}.tcmp";
 
-            int minChunk = UploadObjectOptions.MinimumChunkSize;
-            int chunkSize = (int)Math.Max(minChunk, ((file.Length / minChunk) + 1) * minChunk);
-
-            var uploadOptions = new UploadObjectOptions
-            {
-                ChunkSize = chunkSize
-            };
             try
             {
-                using (var stream = new MemoryStream((int)file.Length))
-                {
-                    await file.CopyToAsync(stream);
-
-                    stream.Position = 0;
-
-                    await storageClient.UploadObjectAsync(
-                        bucket: configuration["STORAGE_BUCKET_NAME"],
-                        objectName: storagePath,
-                        contentType: "application/zip",
-                        source: stream,
-                        options: uploadOptions
-                    );
-                }
                 var batch = firestoreDb.StartBatch();
                 FirestoreModpack? firestoreModpack = null;
                 var packDockRef = firestoreDb.Collection("modpacks").Document(packId);
@@ -265,7 +290,7 @@ namespace TCM_Launcher_Backend.Services
                 if (isUpdate && snapshot.Exists)
                 {
                     firestoreModpack = snapshot.ConvertTo<FirestoreModpack>();
-                    if (firestoreModpack.OwnerUUID != uuid) return null;
+                    if (firestoreModpack.OwnerUUID != uuid) return new UploadData(null, null);
                     firestoreModpack.ReleaseNumber++;
                     string friendsJson = form["friends"];
                     var friends = JsonSerializer.Deserialize<List<string>>(friendsJson) ?? [];
@@ -288,21 +313,21 @@ namespace TCM_Launcher_Backend.Services
                         OwnerUUID = uuid,
                         OwnerName = uName,
                         StoragePath = storagePath,
-                        FileSize = file.Length,
+                        FileSize = 0,
                         CreatedAt = Timestamp.GetCurrentTimestamp(),
                         SharedWith = new List<string>()
                     };
                     batch.Create(packDockRef, firestoreModpack);
                     await ShareModpackAsync(req, validData, batch, firestoreModpack);
                 }
+                string uploadUrl = await GenerateSignedUrlForUpload(storagePath);
 
-
-                return firestoreModpack;
+                return new UploadData(firestoreModpack, uploadUrl);
             }
             catch (Exception ex)
             {
                 Console.WriteLine(ex);
-                return null;
+                return new UploadData(null, null);
             }
         }
 

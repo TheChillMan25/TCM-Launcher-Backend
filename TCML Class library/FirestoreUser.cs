@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace TCML_Class_library
 {
+    public record UploadData(FirestoreModpack? modpack, string? uploadUrl);
     [FirestoreData]
     public class FirestoreUser
     {

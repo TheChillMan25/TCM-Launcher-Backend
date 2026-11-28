@@ -3,7 +3,8 @@
     public class ModDetails : ModSearchResult
     {
         public string Description { get; set; }
-        public List<ModVersion> Versions{ get; set; }
+        public List<ModVersion> ModrinthVersions{ get; set; }
+        public List<ModVersion> CurseforgeVersions { get; set; }
     }
 
     public class ModVersion

@@ -21,7 +21,7 @@ namespace TCM_Launcher_Backend.Services
             this.cache = cache;
         }
 
-        public async Task<ModDetails?> GetCurseforgeModDetails(string procjectId, string? modrinthId, string? curseforgeId, string version, bool needDesc = true)
+        public async Task<ModDetails?> GetCurseforgeModDetails(string procjectId, string? modrinthId, string? curseforgeId, string version, LoaderType loader, bool needDesc = true)
         {
             string cacheKey = $"details_{procjectId.ToLower().Trim()}_{version}";
 
@@ -44,7 +44,7 @@ namespace TCM_Launcher_Backend.Services
                 if (response.IsSuccessStatusCode)
                 {
                     string actualCurseforgeId = !string.IsNullOrEmpty(curseforgeId) ? curseforgeId : procjectId;
-                    var versionsTask = GetCombinedModVersions(modrinthId, actualCurseforgeId, version);
+                    var versionsTask = GetCombinedModVersions(modrinthId, actualCurseforgeId, version, loader);
                     var descriptionTask = needDesc ? GetCurseforgeModDescription(procjectId) : Task.FromResult(string.Empty);
                     using var stream = await response.Content.ReadAsStreamAsync();
                     var wrapper = await JsonSerializer.DeserializeAsync<CurseforgeResponse<CurseforgeHit>>(stream);
@@ -53,6 +53,7 @@ namespace TCM_Launcher_Backend.Services
                     List<string> catSlugs = curseforgeDetails.Categories.Select(c => c.Slug).ToList();
                     var enviroments = CurseforgeHelper.ConvertForgeCategoriesToEnviroments(catSlugs, curseforgeDetails.Name, curseforgeDetails.Summary);
                     await Task.WhenAll(versionsTask, descriptionTask);
+                    var versionsResult = versionsTask.Result;
                     var details = new ModDetails
                     {
                         Id = curseforgeDetails.Id.ToString(),
@@ -65,7 +66,8 @@ namespace TCM_Launcher_Backend.Services
                         Client_Side = enviroments.client_side,
                         Server_Side = enviroments.server_side,
                         Categories = curseforgeDetails.Categories.Select(c => c.Name).ToList(),
-                        Versions = versionsTask.Result,
+                        ModrinthVersions = versionsResult.modrinthVersions,
+                        CurseforgeVersions = versionsResult.curseforgeVersions,
                         Description = descriptionTask.Result,
                     };
 
@@ -83,9 +85,9 @@ namespace TCM_Launcher_Backend.Services
             }
 
         }
-        private async Task<List<ModVersion>> GetCurseforgeModVersions(string projectId, string version)
+        private async Task<List<ModVersion>> GetCurseforgeModVersions(string projectId, string version, LoaderType loader)
         {
-            string url = $"https://api.curseforge.com/v1/mods/{Uri.EscapeDataString(projectId)}/files?gameVersion={Uri.EscapeDataString(version)}&modLoaderType=1";
+            string url = $"https://api.curseforge.com/v1/mods/{Uri.EscapeDataString(projectId)}/files?gameVersion={Uri.EscapeDataString(version)}&modLoaderType={loader}";
 
             try
             {
@@ -184,7 +186,7 @@ namespace TCM_Launcher_Backend.Services
             }
         }
 
-        public async Task<ModDetails?> GetModrinthModDetails(string procjectId, string? modrinthId, string? curseforgeId, string version)
+        public async Task<ModDetails?> GetModrinthModDetails(string procjectId, string? modrinthId, string? curseforgeId, string version, LoaderType loader)
         {
             string cacheKey = $"details_{procjectId.ToLower().Trim()}_{version}";
 
@@ -194,7 +196,7 @@ namespace TCM_Launcher_Backend.Services
             }
 
             string actualModrinthId = !string.IsNullOrEmpty(modrinthId) ? modrinthId : procjectId;
-            var versionsTask = GetCombinedModVersions(modrinthId ?? procjectId, curseforgeId, version);
+            var versionsTask = GetCombinedModVersions(modrinthId ?? procjectId, curseforgeId, version, loader);
             var authorTask = GetModrinthAuthorAsync(procjectId);
             string url = $"https://api.modrinth.com/v2/project/{Uri.EscapeDataString(procjectId)}";
             try
@@ -214,6 +216,7 @@ namespace TCM_Launcher_Backend.Services
                     using var stream = await response.Content.ReadAsStreamAsync();
                     var modrinthDetails = JsonSerializer.Deserialize<ModrinthDetails>(stream);
                     await Task.WhenAll(versionsTask, authorTask);
+                    var versionResults = versionsTask.Result;
                     var details = new ModDetails
                     {
                         Id = modrinthDetails.ProjectId,
@@ -227,7 +230,8 @@ namespace TCM_Launcher_Backend.Services
                         Description = modrinthDetails.Body,
                         IconUrl = modrinthDetails.IconUrl,
                         Summary = modrinthDetails.Description,
-                        Versions = versionsTask.Result,
+                        ModrinthVersions = versionResults.modrinthVersions,
+                        CurseforgeVersions = versionResults.curseforgeVersions,
                     };
 
                     var cacheOptions = new MemoryCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromMinutes(5));
@@ -244,11 +248,13 @@ namespace TCM_Launcher_Backend.Services
                 return null;
             }
         }
-        private async Task<List<ModVersion>> GetModrinthModVersions(string procjectId, string version)
+        private async Task<List<ModVersion>> GetModrinthModVersions(string procjectId, string version, LoaderType loaderType)
         {
             string rawVersion = $"[\"{version}\"]";
             string encodedVersion = $"game_versions={Uri.EscapeDataString(rawVersion)}";
-            string encodedLoaders = $"loaders={Uri.EscapeDataString("[\"forge\"]")}";
+            string? loader = loaderType == LoaderType.FORGE ? "forge" : loaderType == LoaderType.FABRIC ? "fabric" : null;
+            if(string.IsNullOrEmpty(loader)) return new List<ModVersion>();
+            string encodedLoaders = $"loaders={Uri.EscapeDataString($"[\"{loader}\"]")}";
             string url = $"https://api.modrinth.com/v2/project/{Uri.EscapeDataString(procjectId)}/version?{encodedVersion}&{encodedLoaders}&include_changelog=false";
 
             try
@@ -327,88 +333,20 @@ namespace TCM_Launcher_Backend.Services
             }
             return "Unknown";
         }
-        public async Task<List<ModVersion>?> GetCombinedModVersions(string? modrinthId, string? curseforgeId, string mcVersion)
+        public async Task<(List<ModVersion> modrinthVersions, List<ModVersion> curseforgeVersions)> GetCombinedModVersions(string? modrinthId, string? curseforgeId, string mcVersion, LoaderType loader)
         {
             Task<List<ModVersion>> modrinthTask = !string.IsNullOrEmpty(modrinthId)
-                ? GetModrinthModVersions(modrinthId, mcVersion)
+                ? GetModrinthModVersions(modrinthId, mcVersion, loader)
                 : Task.FromResult(new List<ModVersion>());
 
             Task<List<ModVersion>> curseforgeTask = !string.IsNullOrEmpty(curseforgeId)
-                ? GetCurseforgeModVersions(curseforgeId, mcVersion)
+                ? GetCurseforgeModVersions(curseforgeId, mcVersion, loader)
                 : Task.FromResult(new List<ModVersion>());
 
             await Task.WhenAll(modrinthTask, curseforgeTask);
-
-            List<ModVersion> combinedVersions = MergeVersions(modrinthTask.Result, curseforgeTask.Result);
-
-            return combinedVersions;
-        }
-        private List<ModVersion> MergeVersions(List<ModVersion> modrinthVersions, List<ModVersion> curseforgeVersions)
-        {
-            var mergedList = new List<ModVersion>(modrinthVersions ?? new List<ModVersion>());
-
-            if (curseforgeVersions == null || !curseforgeVersions.Any())
-                return mergedList;
-
-            foreach (var cfVersion in curseforgeVersions)
-            {
-                var cfFile = cfVersion.Files.FirstOrDefault();
-                string cfFileName = cfFile?.FileName ?? "";
-                long cfFileSize = cfFile?.Size ?? 0;
-                string cfNormVersion = NormalizeVersionString(cfVersion.VersionNumber, cfFileName);
-
-                bool isDuplicate = mergedList.Any(mrVersion =>
-                {
-                    var mrFile = mrVersion.Files.FirstOrDefault();
-                    string mrFileName = mrFile?.FileName ?? "";
-                    long mrFileSize = mrFile?.Size ?? 0;
-                    string mrNormVersion = NormalizeVersionString(mrVersion.VersionNumber, mrFileName);
-
-                    if (!string.IsNullOrEmpty(cfFileName) &&
-                        string.Equals(cfFileName, mrFileName, StringComparison.OrdinalIgnoreCase)) return true;
-
-                    if (cfFileSize > 0 && cfFileSize == mrFileSize && cfNormVersion == mrNormVersion) return true;
-
-                    if (!string.IsNullOrWhiteSpace(cfNormVersion) && cfNormVersion == mrNormVersion) return true;
-
-                    return false;
-                });
-
-                if (!isDuplicate)
-                {
-                    mergedList.Add(cfVersion);
-                }
-            }
-
-            return mergedList
-                .OrderByDescending(v => ParseVersionNumber(v.VersionNumber, v.Name))
-                .ToList();
-        }
-
-
-        private string NormalizeVersionString(string versionNumber, string fallbackName)
-        {
-            string target = !string.IsNullOrWhiteSpace(versionNumber) ? versionNumber : fallbackName;
-            if (string.IsNullOrWhiteSpace(target)) return string.Empty;
-
-            string normalized = target.ToLowerInvariant();
-
-            normalized = normalized.Replace(".jar", "")
-                                   .Replace("(forge)", "")
-                                   .Replace("(fabric)", "")
-                                   .Replace("[forge]", "")
-                                   .Replace("[fabric]", "")
-                                   .Replace("-forge", "")
-                                   .Replace("-fabric", "")
-                                   .Trim();
-
-            if (normalized.StartsWith("v") && normalized.Length > 1 && char.IsDigit(normalized[1]))
-            {
-                normalized = normalized.Substring(1);
-            }
-
-            var cleanChars = normalized.Where(c => char.IsDigit(c) || c == '.' || c == '-').ToArray();
-            return new string(cleanChars).Trim('-');
+            var sortedModrinthVersions = SortBySemanticVersion(modrinthTask.Result);
+            var sortedCurseforgeVersions = SortBySemanticVersion(curseforgeTask.Result);
+            return (sortedModrinthVersions, sortedCurseforgeVersions);
         }
 
         public static List<ModVersion> SortBySemanticVersion(List<ModVersion> versions)
