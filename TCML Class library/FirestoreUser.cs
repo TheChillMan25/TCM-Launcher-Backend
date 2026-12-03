@@ -59,6 +59,8 @@ namespace TCML_Class_library
         public string Id { get; set; }
         [FirestoreProperty("name")]
         public string Name { get; set; }
+        [FirestoreProperty("loaderType")]
+        public LoaderType LoaderType { get; set; }
         [FirestoreProperty("version")]
         public string Version { get; set; }
         [FirestoreProperty("ownerUUID")]

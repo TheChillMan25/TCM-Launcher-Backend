@@ -60,11 +60,12 @@ public class FirebaseFunctions
         if (!response.IsSuccessStatusCode)
         {
             var error = await response.Content.ReadAsStringAsync();
+            Console.WriteLine(error);
             return new UnauthorizedResult();
         }
 
-        var json = await response.Content.ReadAsStringAsync();
-        using var doc = JsonDocument.Parse(json);
+        var stream = await response.Content.ReadAsStreamAsync();
+        using var doc = JsonDocument.Parse(stream);
         var root = doc.RootElement;
         return new OkObjectResult(new
         {

@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("TCML Class library")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+98de514456ed16745a7e5550225b08e966efcbd5")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+49fe246972db2d7627a5ba093288b1cb246a0689")]
 [assembly: System.Reflection.AssemblyProductAttribute("TCML Class library")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TCML Class library")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

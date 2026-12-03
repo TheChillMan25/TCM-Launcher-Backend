@@ -291,6 +291,7 @@ namespace TCM_Launcher_Backend.Services
                 {
                     firestoreModpack = snapshot.ConvertTo<FirestoreModpack>();
                     if (firestoreModpack.OwnerUUID != uuid) return new UploadData(null, null);
+                    if (firestoreModpack.Name != modpack.Name) firestoreModpack.Name = modpack.Name;
                     firestoreModpack.ReleaseNumber++;
                     string friendsJson = form["friends"];
                     var friends = JsonSerializer.Deserialize<List<string>>(friendsJson) ?? [];
@@ -309,6 +310,7 @@ namespace TCM_Launcher_Backend.Services
                     {
                         Id = packId,
                         Name = modpack.Name,
+                        LoaderType = modpack.LoaderType,
                         Version = modpack.Version,
                         OwnerUUID = uuid,
                         OwnerName = uName,
